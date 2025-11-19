@@ -1,0 +1,146 @@
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+
+void main() {
+  runApp(const MainApp());
+}
+
+class MainApp extends StatelessWidget {
+  const MainApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const MaterialApp(home: Primeira());
+  }
+}
+
+class Primeira extends StatefulWidget {
+  const Primeira({super.key});
+
+  @override
+  State<Primeira> createState() => _PrimeiraState();
+}
+
+class _PrimeiraState extends State<Primeira> {
+  TextEditingController controlador = TextEditingController();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text("Buscar Clima")),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Text('Digite o nome da cidade:'),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: 250,
+              child: TextField(
+                controller: controlador,
+                decoration: const InputDecoration(
+                  filled: true,
+                  fillColor: Colors.blueAccent,
+                  hintText: "Ex: São Paulo",
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            TextButton(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => Segunda(cidade: controlador.text),
+                  ),
+                );
+              },
+              child: const Text("Buscar clima"),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class Segunda extends StatefulWidget {
+  final String cidade;
+
+  const Segunda({required this.cidade, super.key});
+
+  @override
+  State<Segunda> createState() => _SegundaState();
+}
+
+class _SegundaState extends State<Segunda> {
+  String texto = "Carregando...";
+
+  @override
+  void initState() {
+    super.initState();
+    buscarClima(widget.cidade);
+  }
+
+  Future<void> buscarClima(String cidade) async {
+    try {
+      //------------------------------------------
+      // 1️⃣ Buscar LAT / LON
+      //------------------------------------------
+      final urlGeo =
+          "https://geocoding-api.open-meteo.com/v1/search?name=$cidade";
+
+      final respostaGeo = await http.get(Uri.parse(urlGeo));
+      final dadosGeo = json.decode(respostaGeo.body);
+
+      if (dadosGeo["results"] == null) {
+        setState(() {
+          texto = "Cidade não encontrada";
+        });
+        return;
+      }
+
+      final lat = dadosGeo["results"][0]["latitude"];
+      final lon = dadosGeo["results"][0]["longitude"];
+
+      //------------------------------------------
+      // 2️⃣ Buscar clima com LAT / LON
+      //------------------------------------------
+      final urlClima =
+          "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current_weather=true";
+
+      final respostaClima = await http.get(Uri.parse(urlClima));
+      final dadosClima = json.decode(respostaClima.body);
+
+      final temp = dadosClima["current_weather"]["temperature"];
+      final vento = dadosClima["current_weather"]["windspeed"];
+
+      setState(() {
+        texto = "Cidade: $cidade\n"
+            "Latitude: $lat\n"
+            "Longitude: $lon\n\n"
+            "Temperatura: $temp °C\n"
+            "Vento: $vento km/h";
+      });
+    } catch (e) {
+      setState(() {
+        texto = "Erro ao buscar dados.";
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text("Clima de ${widget.cidade}")),
+      body: Center(
+        child: Text(
+          texto,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 20),
+        ),
+      ),
+    );
+  }
+}

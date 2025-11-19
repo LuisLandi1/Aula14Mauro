@@ -1,0 +1,79 @@
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+
+void main() => runApp(const DictionaryApp());
+
+class DictionaryApp extends StatelessWidget {
+  const DictionaryApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      home: DictionaryPage(),
+    );
+  }
+}
+
+class DictionaryPage extends StatefulWidget {
+  @override
+  State<DictionaryPage> createState() => _DictionaryPageState();
+}
+
+class _DictionaryPageState extends State<DictionaryPage> {
+  TextEditingController controller = TextEditingController();
+  String resultado = "";
+
+  Future<void> buscarDefinicao(String palavra) async {
+    final url = "https://api.dictionaryapi.dev/api/v2/entries/en/$palavra";
+
+    try {
+      final resp = await http.get(Uri.parse(url));
+
+      if (resp.statusCode != 200) {
+        setState(() => resultado = "Word not found.");
+        return;
+      }
+
+      final data = json.decode(resp.body);
+
+      String definicao = data[0]["meanings"][0]["definitions"][0]["definition"];
+
+      setState(() {
+        resultado = definicao;
+      });
+    } catch (e) {
+      setState(() {
+        resultado = "Erro ao buscar definição.";
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text("Dicionário de Inglês")),
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            TextField(
+              controller: controller,
+              decoration:
+                  InputDecoration(labelText: "Digite a palavra em inglês"),
+            ),
+            ElevatedButton(
+              onPressed: () => buscarDefinicao(controller.text),
+              child: Text("Buscar"),
+            ),
+            SizedBox(height: 20),
+            Text(
+              resultado,
+              style: TextStyle(fontSize: 18),
+            )
+          ],
+        ),
+      ),
+    );
+  }
+}
